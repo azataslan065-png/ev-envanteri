@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' }
+
+/* Sayfa APK'ya gömülür: uygulama kendi kopyasından açılır (bkz. Ana.ver). Firebase ve hareket takibi modeli ağdan gelir. */
+/* KANAL=test ise sayfalar test/ klasöründen gömülür, ad "TEST · …", paket ".test" ile biter. Varsayılan: kök.
+   (2026-12-05 kuralı) Test sürümleri uygulama olarak dağıtılmaz; test derlemesi yalnızca denetim içindir. Kök yalnızca onayla. */
+def KANAL = (System.getenv('KANAL') ?: 'kok') == 'test' ? 'test' : 'kok'
+def KAYNAK = KANAL == 'test' ? '../../test/' : '../../'
+def SITE = ['index.html', 'qrcode.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest']
+def hedef = file('build/site'); hedef.deleteDir(); hedef.mkdirs()
+SITE.each { ad -> def k = file(KAYNAK + ad); if (k.exists()) { def f = new File(hedef, ad); f.bytes = k.bytes } }
+
+def NO = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+def ON = KANAL == 'test' ? 'TEST · ' : ''
+
+android {
+    namespace 'com.azat.evenvanteri'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.azat.evenvanteri' + (KANAL == 'test' ? '.test' : '')
+        minSdk 24
+        targetSdk 34
+        versionCode NO
+        versionName '1.0.' + NO
+        resValue 'string', 'app_name', ON + 'Ev Envanteri'
+        buildConfigField 'String', 'YOL', KANAL == 'test' ? '"/ev-envanteri/test/"' : '"/ev-envanteri/"'
+        buildConfigField 'String', 'SAYFA', '"index.html"'
+    }
+    signingConfigs {
+        imza {
+            /* İmza anahtarı depoda AÇIK durmaz. GitHub Actions şifreli android/imza.jks.enc dosyasını IMZA_PAROLASI gizli
+               değeriyle çözüp geçici dosyaya yazar; yol ve parola buraya ortam değişkeniyle gelir. */
+            def dosya = System.getenv('IMZA_DOSYA'), parola = System.getenv('IMZA_PAROLA')
+            if (dosya && parola) {
+                storeFile file(dosya)
+                storePassword parola
+                keyAlias 'imza'
+                keyPassword parola
+            }
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.imza } }
+    buildFeatures { buildConfig true }
+    sourceSets { main.assets.srcDirs = ['build/site'] }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
