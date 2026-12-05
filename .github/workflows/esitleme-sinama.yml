@@ -1,0 +1,31 @@
+# Test sürümünde iki telefon arası eşitlemeyi gerçek Firebase'de dener (yalnızca envanter_test'e yazar). Test kapısı sınamada atlanır.
+name: Esitleme sinama
+on:
+  workflow_dispatch:
+jobs:
+  sina:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm i playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+      - run: |
+          cat > s.js <<'JS'
+          const { chromium } = require('playwright');
+          const U = 'https://azataslan065-png.github.io/ev-envanteri/test/?t=' + Date.now();
+          async function tel(b) { const c = await b.newContext(); await c.route('**/test-kapisi.js', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+            const p = await c.newPage(); const e = []; p.on('pageerror', x => e.push(x.message)); p.on('dialog', d => d.accept()); await p.goto(U); await p.waitForTimeout(1500); return { p, e }; }
+          (async () => { const b = await chromium.launch();
+            const A = await tel(b), B = await tel(b);
+            await A.p.evaluate(() => { D.esyalar.push({ id: 'sinama1', ad: 'Matkap', oda: 'Depo', kategori: 'Alet', u: Date.now() }); kaydet(); });
+            await A.p.evaluate(() => sekmeAc('daha')); await A.p.click('#kodYeni'); await A.p.waitForSelector('.kod', { timeout: 20000 });
+            const kod = (await A.p.textContent('.kod')).trim(); console.log('KOD:', kod);
+            await B.p.evaluate(() => sekmeAc('daha')); await B.p.fill('#kodGir', kod); await B.p.click('#kodBag'); await B.p.waitForTimeout(6000);
+            console.log('B eşyaları:', await B.p.evaluate(() => D.esyalar.map(e => e.ad)));
+            await B.p.evaluate(() => { const e = { id: 'sinama2', ad: 'Kamp sandalyesi', oda: 'Balkon', kategori: 'Spor', u: Date.now() }; D.esyalar.push(e); Es.yaz('e_' + e.id, e); kaydet(); });
+            await A.p.waitForTimeout(5000); console.log('A anlık aldı mı:', await A.p.evaluate(() => D.esyalar.map(e => e.ad)));
+            await A.p.evaluate(() => { D.esyalar = D.esyalar.filter(e => e.id !== 'sinama1'); Es.sil('e_sinama1'); kaydet(); });
+            await B.p.waitForTimeout(5000); console.log('B silmeyi aldı mı:', await B.p.evaluate(() => D.esyalar.map(e => e.ad)));
+            const Y = await tel(b); await Y.p.evaluate(() => sekmeAc('daha')); await Y.p.fill('#kodGir', '2222-3333-4444'); await Y.p.click('#kodBag'); await Y.p.waitForTimeout(5000);
+            console.log('yanlış kod:', await Y.p.textContent('#tost'));
+            console.log('hatalar:', A.e, B.e, Y.e); await b.close(); })();
+          JS
+          node s.js
