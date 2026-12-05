@@ -16,11 +16,9 @@ jobs:
           (async () => { const b = await chromium.launch();
             const A = await tel(b), B = await tel(b);
             await A.p.evaluate(() => { D.esyalar.push({ id: 'sinama1', ad: 'Matkap', oda: 'Depo', kategori: 'Alet', u: Date.now() }); kaydet(); });
-            await A.p.evaluate(() => sekmeAc('daha')); await A.p.click('#kodYeni'); await A.p.waitForSelector('.kod', { timeout: 20000 });
-            const kod = (await A.p.textContent('.kod')).trim(); console.log('KOD:', kod); await A.p.waitForTimeout(4000);
+            await A.p.evaluate(() => sekmeAc('daha')); await A.p.click('#kodYeni'); await A.p.waitForSelector('.kod', { timeout: 20000 }); // B hemen bağlanır (eski yarış durumu)
+            const kod = (await A.p.textContent('.kod')).trim(); console.log('KOD:', kod);
             console.log('A bekleyen (yazılamayan):', await A.p.evaluate(() => localStorage.getItem('envanter.bekleyen')));
-            console.log('A doğrudan yazma:', await A.p.evaluate(async () => { try { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('envanter-v1|' + localStorage.getItem('envanter.kod'))); const id = [...new Uint8Array(h)].map(x => ('0' + x.toString(16)).slice(-2)).join('').slice(0, 32);
-              const db = firebase.app('envanter').database(); await db.ref('envanter_test/' + id + '/kayit/e_deneme1').set({ u: 1, v: '{}' }); const s = await db.ref('envanter_test/' + id + '/kayit').once('value'); return 'yazıldı, okunan: ' + Object.keys(s.val() || {}).join(','); } catch (x) { return 'HATA ' + x.message; } }));
             await B.p.evaluate(() => sekmeAc('daha')); await B.p.fill('#kodGir', kod); await B.p.click('#kodBag'); await B.p.waitForTimeout(6000); console.log('B bildirimi:', await B.p.textContent('#tost'));
             console.log('B eşyaları:', await B.p.evaluate(() => D.esyalar.map(e => e.ad)));
             await B.p.evaluate(() => { const e = { id: 'sinama2', ad: 'Kamp sandalyesi', oda: 'Balkon', kategori: 'Spor', u: Date.now() }; D.esyalar.push(e); Es.yaz('e_' + e.id, e); kaydet(); });

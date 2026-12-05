@@ -521,7 +521,8 @@ const Es = (function () {
     if (silinme >= x.u) return false;
     if (yerel && (yerel.u || 0) >= x.u) return false;
     let v; try { v = JSON.parse(x.v); } catch (e) { return false; }
-    v.u = x.u; if (i >= 0) dizi[i] = v; else dizi.push(v); return true;
+    if (!v || typeof v !== 'object' || (tur === 'e' && !v.ad) || (tur === 'o' && !v.kisi)) return false;   // bozuk kayıt
+    v.id = id; v.u = x.u; if (i >= 0) dizi[i] = v; else dizi.push(v); return true;
   }
   let cizZ;
   function dinle() {
@@ -530,13 +531,13 @@ const Es = (function () {
     ref.on('child_added', f); ref.on('child_changed', f);
   }
   function gonder(k, deger) {
-    if (!ref) return;
-    ref.child(k).set(deger).catch(() => { bekleyen[k] = deger; ls('envanter.bekleyen', JSON.stringify(bekleyen)); });
+    if (!ref) return Promise.resolve();
+    return ref.child(k).set(deger).catch(() => { bekleyen[k] = deger; ls('envanter.bekleyen', JSON.stringify(bekleyen)); });
   }
   function hepsiniGonder() {
-    D.esyalar.forEach(e => gonder('e_' + e.id, { u: e.u || Date.now(), v: JSON.stringify(e) }));
-    D.odunc.forEach(o => gonder('o_' + o.id, { u: o.u || Date.now(), v: JSON.stringify(o) }));
-    gonder('ayar', { u: D.ayar.u || 1, v: JSON.stringify(D.ayar) });
+    return Promise.all(D.esyalar.map(e => gonder('e_' + e.id, { u: e.u || Date.now(), v: JSON.stringify(e) }))
+      .concat(D.odunc.map(o => gonder('o_' + o.id, { u: o.u || Date.now(), v: JSON.stringify(o) })))
+      .concat([gonder('ayar', { u: D.ayar.u || 1, v: JSON.stringify(D.ayar) })]));
   }
   return {
     kod: () => { const k = ls('envanter.kod'); return k ? yaz4(k) : ''; },
@@ -547,9 +548,12 @@ const Es = (function () {
       ref = await baglan(k); dinle();
       const b = bekleyen; bekleyen = {}; ls('envanter.bekleyen', null); Object.keys(b).forEach(x => gonder(x, b[x]));
     },
-    async yeni() { let k = ''; const r = crypto.getRandomValues(new Uint8Array(12)); r.forEach(x => k += ALF[x % ALF.length]); ref = await baglan(k); ls('envanter.kod', k); hepsiniGonder(); dinle(); durum(); },
+    // ilk telefon: kod üretilir, her şey yüklenir (yükleme bitmeden kod gösterilmez: diğer telefon boş bulmasın)
+    async yeni() { let k = ''; const r = crypto.getRandomValues(new Uint8Array(12)); r.forEach(x => k += ALF[x % ALF.length]); ref = await baglan(k); ls('envanter.kod', k); await hepsiniGonder(); dinle(); durum(); },
     async bagla(kod) {
-      const k = temiz(kod), r = await baglan(k), s = await r.once('value'), v = s.val();
+      const k = temiz(kod), r = await baglan(k);
+      let v = (await r.once('value')).val();
+      if (!v) { await new Promise(x => setTimeout(x, 2500)); v = (await r.once('value')).val(); }   // diğer telefon tam o an yüklüyor olabilir
       if (!v) throw new Error('bos');
       Object.keys(v).forEach(x => al(x, v[x])); kaydet();
       ref = r; ls('envanter.kod', k); hepsiniGonder(); dinle(); durum(); return Object.keys(v).length;
